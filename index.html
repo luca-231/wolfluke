@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Retirement Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f0f0f; color: #f0f0f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+  .container { width: 100%; max-width: 580px; }
+  .title { font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #555; margin-bottom: 6px; }
+  .heading { font-size: 24px; font-weight: 700; color: #f0f0f0; margin-bottom: 0.5rem; line-height: 1.3; }
+  .heading span { color: #22c77a; }
+  .compound-badge { display: inline-flex; align-items: center; gap: 6px; background: #0d2e1e; color: #22c77a; font-size: 12px; font-weight: 500; padding: 5px 12px; border-radius: 20px; margin-bottom: 1.5rem; }
+  .compound-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c77a; }
+  .age-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .age-box { background: #1a1a1a; border-radius: 12px; padding: 14px 16px; }
+  .age-label { font-size: 11px; color: #555; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+  .age-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .age-btn { width: 32px; height: 32px; border-radius: 8px; background: #2a2a2a; border: none; color: #f0f0f0; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .age-btn:hover { background: #333; }
+  .age-display { font-size: 26px; font-weight: 700; color: #f0f0f0; min-width: 44px; text-align: center; }
+  .years-badge { text-align: center; font-size: 12px; color: #555; margin-bottom: 1.5rem; }
+  .years-badge span { color: #22c77a; font-weight: 600; }
+  .section-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #444; margin-bottom: 12px; margin-top: 1.5rem; }
+  .slider-wrap { margin-bottom: 1.25rem; }
+  .slider-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .slider-label { font-size: 13px; color: #888; }
+  .slider-value { font-size: 17px; font-weight: 700; color: #f0f0f0; }
+  .slider-hint { font-size: 11px; color: #444; margin-top: 4px; }
+  input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; background: #2a2a2a; border-radius: 2px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: #22c77a; cursor: pointer; }
+  input[type=range].blue::-webkit-slider-thumb { background: #378ADD; }
+  input[type=range].amber::-webkit-slider-thumb { background: #f59e0b; }
+  .divider { border: none; border-top: 1px solid #1e1e1e; margin: 1.5rem 0; }
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.5rem; }
+  .metric { background: #1a1a1a; border-radius: 12px; padding: 13px 15px; }
+  .metric-label { font-size: 11px; color: #555; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .metric-value { font-size: 19px; font-weight: 700; color: #f0f0f0; }
+  .metric-sub { font-size: 11px; color: #444; margin-top: 3px; }
+  .ratio-section { margin-bottom: 1.25rem; }
+  .ratio-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .ratio-label { font-size: 13px; color: #888; }
+  .ratio-number { font-size: 22px; font-weight: 700; }
+  .ratio-track { height: 6px; background: #1e1e1e; border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+  .ratio-fill { height: 100%; border-radius: 3px; transition: width 0.3s, background 0.3s; }
+  .ratio-ticks { display: flex; justify-content: space-between; font-size: 10px; color: #444; }
+  .status { border-radius: 10px; padding: 12px 16px; font-size: 13px; font-weight: 500; margin-bottom: 1.5rem; line-height: 1.5; }
+  .status-ok { background: #0d2e1e; color: #22c77a; }
+  .status-warn { background: #2a1f0a; color: #f59e0b; }
+  .status-bad { background: #2a0d0d; color: #f87171; }
+  .breakdown { background: #1a1a1a; border-radius: 12px; padding: 14px 16px; margin-bottom: 1.5rem; }
+  .breakdown-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #222; font-size: 13px; }
+  .breakdown-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .breakdown-label { color: #666; }
+  .breakdown-value { font-weight: 600; color: #f0f0f0; }
+  .breakdown-value.green { color: #22c77a; }
+  .breakdown-value.blue { color: #378ADD; }
+  .breakdown-value.amber { color: #f59e0b; }
+  .chart-wrap { position: relative; width: 100%; height: 210px; }
+  .legend { display: flex; gap: 16px; margin-bottom: 10px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+  .age-warn { background: #2a0d0d; color: #f87171; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 1.5rem; display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <p class="title">Retirement planner</p>
+  <h1 class="heading">Will your money <span>actually</span> be enough?</h1>
+  <div class="compound-badge"><div class="compound-dot"></div>Compound interest included</div>
+
+  <div class="age-row">
+    <div class="age-box">
+      <div class="age-label">Your age now</div>
+      <div class="age-controls">
+        <button class="age-btn" onclick="changeAge('current',-1)">−</button>
+        <div class="age-display" id="current-age-display">30</div>
+        <button class="age-btn" onclick="changeAge('current',1)">+</button>
+      </div>
+    </div>
+    <div class="age-box">
+      <div class="age-label">Retirement age</div>
+      <div class="age-controls">
+        <button class="age-btn" onclick="changeAge('retire',-1)">−</button>
+        <div class="age-display" id="retire-age-display">60</div>
+        <button class="age-btn" onclick="changeAge('retire',1)">+</button>
+      </div>
+    </div>
+  </div>
+  <div class="years-badge" id="years-badge">You have <span id="years-left">30</span> years to grow your money</div>
+  <div class="age-warn" id="age-warning">Retirement age must be higher than your current age.</div>
+
+  <div class="section-label">Starting position</div>
+
+  <div class="slider-wrap">
+    <div class="slider-top">
+      <span class="slider-label">Money you already have saved</span>
+      <span class="slider-value" id="lump-out">£0</span>
+    </div>
+    <input type="range" id="lump" min="0" max="200000" step="1000" value="0" class="blue">
+    <div class="slider-hint">This grows with compound interest from day one</div>
+  </div>
+
+  <div class="section-label">Monthly contributions</div>
+
+  <div class="slider-wrap">
+    <div class="slider-top">
+      <span class="slider-label">Monthly investment now</span>
+      <span class="slider-value" id="monthly-out">£500</span>
+    </div>
+    <input type="range" id="monthly" min="50" max="5000" step="50" value="500">
+  </div>
+
+  <div class="slider-wrap">
+    <div class="slider-top">
+      <span class="slider-label">Increase contributions each year by</span>
+      <span class="slider-value" id="growth-out">0%</span>
+    </div>
+    <input type="range" id="growth" min="0" max="15" step="0.5" value="0" class="amber">
+    <div class="slider-hint" id="growth-hint">e.g. as your salary grows, you invest more each year</div>
+  </div>
+
+  <div class="section-label">Investment return</div>
+
+  <div class="slider-wrap">
+    <div class="slider-top">
+      <span class="slider-label">Expected annual return</span>
+      <span class="slider-value" id="expected-out">7.0%</span>
+    </div>
+    <input type="range" id="expected" min="2" max="15" step="0.5" value="7">
+    <div class="slider-hint">Global index fund average: ~7% after inflation</div>
+  </div>
+
+  <div class="slider-wrap">
+    <div class="slider-top">
+      <span class="slider-label">Retirement target</span>
+      <span class="slider-value" id="target-out">£1,000,000</span>
+    </div>
+    <input type="range" id="target" min="100000" max="5000000" step="50000" value="1000000">
+  </div>
+
+  <hr class="divider">
+
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">Projected pot</div>
+      <div class="metric-value" id="m-projected">—</div>
+      <div class="metric-sub" id="m-projected-sub"></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Total contributed</div>
+      <div class="metric-value" id="m-contrib">—</div>
+      <div class="metric-sub" id="m-contrib-sub"></div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Compound growth</div>
+      <div class="metric-value" id="m-growth">—</div>
+      <div class="metric-sub">interest on interest</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Return rate needed</div>
+      <div class="metric-value" id="m-required">—</div>
+      <div class="metric-sub">to hit your target</div>
+    </div>
+  </div>
+
+  <div class="breakdown" id="breakdown-box"></div>
+
+  <div class="ratio-section">
+    <div class="ratio-top">
+      <span class="ratio-label">Expected ÷ Required return</span>
+      <span class="ratio-number" id="ratio-val">—</span>
+    </div>
+    <div class="ratio-track"><div class="ratio-fill" id="ratio-fill"></div></div>
+    <div class="ratio-ticks"><span>0</span><span>1.0 = perfect</span><span>2.0</span></div>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#378ADD"></div>Starting pot growth</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#22c77a"></div>Monthly contributions</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>Compound growth</div>
+  </div>
+  <div class="chart-wrap">
+    <canvas id="chart" role="img" aria-label="Stacked bar chart showing starting pot, contributions and compound growth over time"></canvas>
+  </div>
+
+</div>
+<script>
+let currentAge = 30, retireAge = 60;
+
+function changeAge(type, delta) {
+  if (type === 'current') currentAge = Math.min(Math.max(18, currentAge + delta), 70);
+  else retireAge = Math.min(Math.max(25, retireAge + delta), 85);
+  document.getElementById('current-age-display').textContent = currentAge;
+  document.getElementById('retire-age-display').textContent = retireAge;
+  update();
+}
+
+const fmt = v => '£' + Math.round(v).toLocaleString('en-GB');
+const fmtK = v => v >= 1000000 ? '£' + (v/1000000).toFixed(2) + 'M' : '£' + Math.round(v/1000) + 'K';
+
+function simulate(lump, monthlyStart, annualGrowthRate, annualReturn, years) {
+  const monthlyReturn = annualReturn / 100 / 12;
+  const monthlyGrowthRate = annualGrowthRate / 100;
+  let balance = lump;
+  let totalContrib = 0;
+  let currentMonthly = monthlyStart;
+  const yearlyData = [{ balance: lump, contrib: 0, lumpPart: lump }];
+
+  for (let y = 0; y < years; y++) {
+    if (y > 0) currentMonthly = monthlyStart * Math.pow(1 + monthlyGrowthRate, y);
+    for (let m = 0; m < 12; m++) {
+      balance = balance * (1 + monthlyReturn) + currentMonthly;
+      totalContrib += currentMonthly;
+    }
+    const lumpPart = lump * Math.pow(1 + annualReturn / 100, y + 1);
+    yearlyData.push({ balance: Math.round(balance), contrib: Math.round(totalContrib), lumpPart: Math.round(lumpPart) });
+  }
+  return { finalBalance: balance, totalContrib, yearlyData };
+}
+
+function calcRequiredRate(target, lump, monthlyStart, growthRate, years) {
+  if (years <= 0) return 0;
+  let lo = 0.001, hi = 50, mid;
+  for (let i = 0; i < 200; i++) {
+    mid = (lo + hi) / 2;
+    const r = simulate(lump, monthlyStart, growthRate, mid, years);
+    if (r.finalBalance < target) lo = mid; else hi = mid;
+  }
+  return mid;
+}
+
+let chart;
+
+function update() {
+  const yearsLeft = retireAge - currentAge;
+  const warnEl = document.getElementById('age-warning');
+  const badgeEl = document.getElementById('years-badge');
+  if (yearsLeft <= 0) { warnEl.style.display = 'block'; badgeEl.style.display = 'none'; return; }
+  warnEl.style.display = 'none'; badgeEl.style.display = 'block';
+  document.getElementById('years-left').textContent = yearsLeft;
+
+  const lump = +document.getElementById('lump').value;
+  const monthly = +document.getElementById('monthly').value;
+  const growthRate = +document.getElementById('growth').value;
+  const expectedAnnual = +document.getElementById('expected').value;
+  const target = +document.getElementById('target').value;
+
+  document.getElementById('lump-out').textContent = fmt(lump);
+  document.getElementById('monthly-out').textContent = '£' + monthly.toLocaleString('en-GB');
+  document.getElementById('growth-out').textContent = growthRate.toFixed(1) + '%';
+  document.getElementById('expected-out').textContent = expectedAnnual.toFixed(1) + '%';
+  document.getElementById('target-out').textContent = fmt(target);
+
+  const lastMonthly = monthly * Math.pow(1 + growthRate / 100, yearsLeft - 1);
+  if (growthRate > 0) {
+    document.getElementById('growth-hint').textContent =
+      'Your monthly investment grows from £' + monthly.toLocaleString('en-GB') +
+      ' → £' + Math.round(lastMonthly).toLocaleString('en-GB') + ' by retirement';
+  } else {
+    document.getElementById('growth-hint').textContent = 'e.g. as your salary grows, you invest more each year';
+  }
+
+  const result = simulate(lump, monthly, growthRate, expectedAnnual, yearsLeft);
+  const { finalBalance, totalContrib, yearlyData } = result;
+  const compoundGrowth = finalBalance - totalContrib - lump;
+  const reqRate = calcRequiredRate(target, lump, monthly, growthRate, yearsLeft);
+  const ratio = Math.round((expectedAnnual / reqRate) * 100) / 100;
+
+  document.getElementById('m-projected').textContent = fmtK(finalBalance);
+  document.getElementById('m-projected-sub').textContent = 'at ' + expectedAnnual.toFixed(1) + '% return';
+  document.getElementById('m-contrib').textContent = fmtK(totalContrib + lump);
+  document.getElementById('m-contrib-sub').textContent = 'over ' + yearsLeft + ' years';
+  document.getElementById('m-growth').textContent = fmtK(Math.max(0, compoundGrowth));
+  document.getElementById('m-required').textContent = reqRate.toFixed(1) + '%';
+
+  let breakdownHtml = '';
+  if (lump > 0) {
+    const lumpFinal = lump * Math.pow(1 + expectedAnnual / 100, yearsLeft);
+    breakdownHtml += `<div class="breakdown-row"><span class="breakdown-label">Starting pot (£${lump.toLocaleString('en-GB')}) grows to</span><span class="breakdown-value blue">${fmt(lumpFinal)}</span></div>`;
+  }
+  breakdownHtml += `<div class="breakdown-row"><span class="breakdown-label">Total monthly contributions</span><span class="breakdown-value">${fmt(totalContrib)}</span></div>`;
+  breakdownHtml += `<div class="breakdown-row"><span class="breakdown-label">Compound interest earned</span><span class="breakdown-value green">${fmt(Math.max(0, compoundGrowth))}</span></div>`;
+  breakdownHtml += `<div class="breakdown-row"><span class="breakdown-label">Total pot at retirement</span><span class="breakdown-value green">${fmt(finalBalance)}</span></div>`;
+  document.getElementById('breakdown-box').innerHTML = breakdownHtml;
+
+  document.getElementById('ratio-val').textContent = ratio.toFixed(2);
+  const fillPct = Math.min(ratio / 2 * 100, 100);
+  const fill = document.getElementById('ratio-fill');
+  fill.style.width = fillPct + '%';
+
+  const ratioEl = document.getElementById('ratio-val');
+  const statusEl = document.getElementById('status');
+  if (ratio >= 0.95 && ratio <= 1.15) {
+    fill.style.background = '#22c77a'; ratioEl.style.color = '#22c77a';
+    statusEl.className = 'status status-ok';
+    statusEl.textContent = '✓ Plan works — your expected return matches what you need. You\'re on track.';
+  } else if (ratio > 1.15) {
+    fill.style.background = '#22c77a'; ratioEl.style.color = '#22c77a';
+    statusEl.className = 'status status-ok';
+    statusEl.textContent = '✓ You\'re ahead — at this return rate you\'ll exceed your target. Great position.';
+  } else if (ratio >= 0.75) {
+    fill.style.background = '#f59e0b'; ratioEl.style.color = '#f59e0b';
+    statusEl.className = 'status status-warn';
+    statusEl.textContent = '⚠ Close but not quite — try increasing your monthly amount or starting pot to close the gap.';
+  } else {
+    fill.style.background = '#f87171'; ratioEl.style.color = '#f87171';
+    statusEl.className = 'status status-bad';
+    statusEl.textContent = '✗ Gap too large — your current plan won\'t reach the target. Increase your contributions or adjust your goal.';
+  }
+
+  const labels = [], lumpData = [], contribData = [], growthData = [];
+  for (let y = 0; y <= yearsLeft; y++) {
+    labels.push(currentAge + y);
+    const d = yearlyData[y];
+    const lumpGrowth = lump > 0 ? Math.min(d.lumpPart - lump, d.balance - d.contrib - lump) : 0;
+    const contribPart = d.contrib;
+    const totalGrowth = Math.max(0, d.balance - d.contrib - lump);
+    lumpData.push(Math.round(lump > 0 ? Math.min(d.lumpPart, d.balance) : 0));
+    contribData.push(Math.round(contribPart));
+    growthData.push(Math.round(totalGrowth));
+  }
+
+  if (chart) {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = lumpData;
+    chart.data.datasets[1].data = contribData;
+    chart.data.datasets[2].data = growthData;
+    chart.update('none');
+  } else {
+    chart = new Chart(document.getElementById('chart'), {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Starting pot', data: lumpData, backgroundColor: '#378ADD', stack: 'a' },
+          { label: 'Contributions', data: contribData, backgroundColor: '#22c77a', stack: 'a' },
+          { label: 'Compound growth', data: growthData, backgroundColor: '#f59e0b', stack: 'a' }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: {
+          callbacks: { label: ctx => ' ' + ctx.dataset.label + ': £' + ctx.parsed.y.toLocaleString('en-GB') }
+        }},
+        scales: {
+          x: { stacked: true, ticks: { color: '#555', maxTicksLimit: 10 }, grid: { display: false } },
+          y: { stacked: true, ticks: { color: '#555', callback: v => v >= 1000000 ? '£'+(v/1000000).toFixed(1)+'M' : '£'+(v/1000).toFixed(0)+'K' }, grid: { color: '#1a1a1a' } }
+        }
+      }
+    });
+  }
+}
+
+['target','monthly','lump','growth','expected'].forEach(id => document.getElementById(id).addEventListener('input', update));
+update();
+</script>
+</body>
+</html>
